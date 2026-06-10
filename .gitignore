@@ -1,0 +1,10 @@
+node_modules/
+bin/node/
+bin/ffmpeg.exe
+bin/ffprobe.exe
+bin/yt-dlp.exe
+bin/preview.mp4
+bin/thumb_cache/
+*.mp4
+*.mp3
+*.wav

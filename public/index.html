@@ -1,0 +1,294 @@
+<!doctype html>
+<html lang="sr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>YT Clip Helper</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">YT Helper</div>
+    <nav>
+      <button class="nav-item active" data-tab="clipper"><span class="ico">✂</span> YouTube isečci</button>
+      <button class="nav-item" data-tab="editor"><span class="ico">🎬</span> Video editor</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div id="statusDot" class="status-dot status-checking"></div>
+      <span id="statusText" class="muted">Provera...</span>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ============== CLIPPER ============== -->
+    <section id="tab-clipper" class="tab-panel active">
+      <h2>YouTube isečci</h2>
+      <div id="health" class="banner banner-error hidden"></div>
+
+      <div class="card">
+        <label>YouTube link</label>
+        <div class="row">
+          <input id="url" type="text" placeholder="https://www.youtube.com/watch?v=..." />
+          <button id="loadInfo" class="secondary">Učitaj info</button>
+        </div>
+        <div id="infoStatus" class="status-line"></div>
+        <div id="videoInfo" class="info hidden"></div>
+        <div id="ytPlayerWrap" class="hidden" style="margin-top:10px;aspect-ratio:16/9;max-width:70%;border-radius:6px;overflow:hidden;">
+          <div id="ytPlayer" style="width:100%;height:100%;"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <label>Kvalitet</label>
+        <select id="quality">
+          <option value="best">Maksimalan dostupan</option>
+          <option value="2160">2160p (4K)</option>
+          <option value="1440">1440p (2K)</option>
+          <option value="1080">1080p (Full HD)</option>
+          <option value="720">720p (HD)</option>
+          <option value="480">480p</option>
+          <option value="360">360p</option>
+        </select>
+      </div>
+
+      <div class="card">
+        <label>Izlazni folder</label>
+        <div class="row">
+          <input id="outputDir" type="text" placeholder="C:\Clips\MojVideo" />
+          <button class="secondary browse-btn" data-target="outputDir" data-mode="dir">📁 Izaberi...</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="row spread">
+          <label>Isečci (od → do)</label>
+          <button id="addClip" class="secondary small">+ Dodaj isečak</button>
+        </div>
+        <small>Unesi početak i kraj svakog isečka</small>
+        <div id="clips"></div>
+      </div>
+
+      <div class="actions"><button id="download" class="primary">⬇ Download</button></div>
+
+      <div id="progressWrap" class="card hidden">
+        <div class="row spread">
+          <label id="progressLabel">Progres</label>
+          <span id="progressText" class="muted"></span>
+        </div>
+        <div class="bar"><div id="progressBar"></div></div>
+        <div class="log-toolbar">
+          <strong>Logovi</strong>
+          <div class="log-actions">
+            <label class="chk"><input type="checkbox" id="autoscroll" checked /> auto-scroll</label>
+            <button id="clearLog" class="small secondary">Očisti</button>
+            <button id="toggleLog" class="small secondary">Sakrij</button>
+          </div>
+        </div>
+        <pre id="log"></pre>
+        <ul id="results"></ul>
+      </div>
+    </section>
+
+    <!-- ============== EDITOR ============== -->
+    <section id="tab-editor" class="tab-panel">
+      <h2>Video editor</h2>
+
+      <div class="editor-layout">
+        <!-- ── LEFT: tracks + controls ── -->
+        <div class="editor-main">
+          <div class="card">
+            <label>Source folder</label>
+            <div class="row">
+              <input id="srcFolder" type="text" placeholder="C:\Clips\MojVideo" />
+              <button class="secondary browse-btn" data-target="srcFolder" data-mode="dir">📁</button>
+              <button id="loadVideos" class="secondary">Učitaj</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <label>Clipovi <span id="srcCount" class="muted small-inline"></span></label>
+            <div id="videoGrid" class="video-grid"></div>
+          </div>
+
+          <!-- ═══ UNIFIED TIMELINE ═══ -->
+          <div class="card unified-tl">
+
+            <!-- TOOLBAR -->
+            <div class="tl-toolbar">
+              <span class="tl-tool-label">Alat:</span>
+              <button class="tl-tool active" data-tool="pointer" title="Pointer / Select  [P]">↖ Pointer</button>
+              <button class="tl-tool"        data-tool="cut"     title="Rez / Split       [C]">✂ Rez</button>
+              <div class="tl-zoom-group">
+                <span class="tl-tool-label">Zum:</span>
+                <button id="zoomOut" class="tl-zoom-btn" title="Odzumi  [−]">−</button>
+                <span id="zoomLvl" class="tl-zoom-lbl">1×</span>
+                <button id="zoomIn"  class="tl-zoom-btn" title="Zumiraj [+]">+</button>
+              </div>
+            </div>
+
+            <!-- RULER -->
+            <div class="tl-row tl-ruler-row">
+              <div class="tl-hdr tl-ruler-hdr"></div>
+              <div id="tlRuler" class="tl-strip tl-ruler-strip"></div>
+              <div class="tl-act tl-ruler-act"></div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-hdr track-vid">VIDEO</div>
+              <div id="videoStrip" class="tl-strip"></div>
+              <div class="tl-act">
+                <span id="totalDur" class="muted" style="font-size:10px;white-space:nowrap;"></span>
+                <button id="clearTimeline" class="icon small" title="Isprazni timeline">✕</button>
+              </div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-hdr track-sub">TITL</div>
+              <div id="subsTimeline" class="tl-strip"></div>
+              <div class="tl-act">
+                <span id="subsTotalDur" class="muted" style="font-size:10px;white-space:nowrap;"></span>
+                <button id="addSubTitle" class="secondary small">+N</button>
+                <button id="addSubReg"   class="secondary small">+R</button>
+              </div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-hdr track-a1">A1</div>
+              <div id="audio0Strip" class="tl-strip"></div>
+              <div class="tl-act">
+                <button class="secondary small add-audio" data-track="0">+</button>
+              </div>
+            </div>
+
+            <div class="tl-row">
+              <div class="tl-hdr track-a2">A2</div>
+              <div id="audio1Strip" class="tl-strip"></div>
+              <div class="tl-act">
+                <button class="secondary small add-audio" data-track="1">+</button>
+              </div>
+            </div>
+
+            <!-- ZOOM SCROLLBAR -->
+            <div id="tlScrollRow" class="tl-scroll-row hidden">
+              <div class="tl-scroll-spc"></div>
+              <input type="range" id="tlScrollBar" min="0" max="100" value="0" step="0.1" />
+              <div class="tl-scroll-act"></div>
+            </div>
+
+            <!-- Detail editors — shown on block click -->
+            <div id="clipDetail"  class="tl-detail hidden"></div>
+            <div id="subsEditor"  class="subs-editor"></div>
+            <div id="audioDetail" class="tl-detail hidden"></div>
+
+          </div>
+
+          <div class="card">
+            <label>Naslovna (kraj, opciono)</label>
+            <div class="grid-2">
+              <input id="tcText" type="text" placeholder='Tekst (npr. "Hvala na gledanju")' />
+              <input id="tcDuration" type="text" placeholder="Trajanje (s)" value="3" />
+            </div>
+            <div class="row" style="margin-top:7px;">
+              <label class="inline">Pozadina:</label>
+              <input id="tcBg" type="color" value="#000000" />
+            </div>
+          </div>
+
+          <div class="card">
+            <label>Render</label>
+            <div class="grid-3">
+              <select id="rResolution">
+                <option value="916">1080×1920 (9:16 Reels ★)</option>
+                <option value="1080">1920×1080 (FHD 16:9)</option>
+                <option value="720">1280×720 (HD 16:9)</option>
+              </select>
+              <select id="rFps">
+                <option value="30">30 fps</option>
+                <option value="60">60 fps</option>
+                <option value="24">24 fps</option>
+              </select>
+              <input id="rOutput" type="text" placeholder="C:\Clips\final.mp4" />
+            </div>
+            <div class="row" style="margin-top:7px;">
+              <button class="secondary browse-btn" data-target="rOutput" data-mode="dir-with-name">📁 Izaberi folder + ime</button>
+            </div>
+          </div>
+
+          <div class="actions"><button id="renderBtn" class="primary">🎬 Render finalni video</button></div>
+
+          <div id="rProgressWrap" class="card hidden">
+            <div class="row spread">
+              <label id="rProgressLabel">Progres</label>
+              <span id="rProgressText" class="muted"></span>
+            </div>
+            <div class="bar"><div id="rProgressBar"></div></div>
+            <div class="log-toolbar">
+              <strong>Logovi</strong>
+              <div class="log-actions">
+                <label class="chk"><input type="checkbox" id="rAutoscroll" checked /> auto-scroll</label>
+                <button id="rClearLog" class="small secondary">Očisti</button>
+              </div>
+            </div>
+            <pre id="rLog"></pre>
+            <div id="rResult" class="status-line ok"></div>
+          </div>
+        </div>
+
+        <!-- ── RIGHT: real-time preview ── -->
+        <div class="editor-preview">
+          <div class="card" style="padding:8px;">
+            <div id="rtpFrame" class="rtp-frame">
+              <video id="rtpVideo" preload="auto" muted></video>
+              <div id="rtpSubs" class="rtp-subs"></div>
+              <div id="rtpEmpty" class="rtp-empty">Dodaj clipove ▶ Play</div>
+            </div>
+            <div class="rtp-controls">
+              <button id="rtpPlay" class="secondary small">▶</button>
+              <input id="rtpSeek" type="range" min="0" max="100" value="0" step="0.01" />
+              <span id="rtpTime" class="muted small-inline">0:00</span>
+            </div>
+          </div>
+
+          <div class="card" style="margin-top:6px;">
+            <label>Preview render</label>
+            <div class="row" style="gap:6px;flex-wrap:wrap;">
+              <select id="pvResolution" style="width:auto;flex:1;">
+                <option value="916">9:16 360p</option>
+                <option value="360">360p</option>
+                <option value="480" selected>480p</option>
+                <option value="720">720p</option>
+              </select>
+              <button id="previewBtn" class="secondary small">🎞 Render</button>
+            </div>
+            <div id="pvStatus" class="status-line"></div>
+            <video id="previewVideo" controls class="hidden" style="width:100%;margin-top:8px;border-radius:4px;background:#000;"></video>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ============== FOLDER/FILE BROWSER MODAL ============== -->
+  <div id="modal" class="modal hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <strong id="modalTitle">Izaberi folder</strong>
+        <button id="modalClose" class="icon">✕</button>
+      </div>
+      <div class="modal-toolbar">
+        <button id="modalUp" class="secondary small">↑ Up</button>
+        <input id="modalPath" type="text" />
+        <button id="modalGo" class="secondary small">Idi</button>
+      </div>
+      <div id="modalEntries" class="modal-entries"></div>
+      <div class="modal-footer">
+        <input id="modalFilename" type="text" placeholder="ime fajla (npr. final.mp4)" class="hidden" />
+        <button id="modalCancel" class="secondary">Otkaži</button>
+        <button id="modalSelect" class="primary">Izaberi</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
