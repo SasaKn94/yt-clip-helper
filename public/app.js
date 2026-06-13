@@ -215,6 +215,24 @@ function addClip(start = 0, end = 0, name = '') {
   const fromLbl = document.createElement('span'); fromLbl.className = 'clip-label'; fromLbl.textContent = 'od';
   const toLbl   = document.createElement('span'); toLbl.className   = 'clip-label'; toLbl.textContent   = 'do';
 
+  function makeSetBtn(getWidget, setVal, offsetSecs) {
+    const btn = document.createElement('button');
+    btn.className = 'icon small set-from-player';
+    const sign = offsetSecs >= 0 ? '+' : '';
+    btn.title = `Postavi na trenutnu poziciju playera ${sign}${offsetSecs}s`;
+    btn.innerHTML = `⏺<span class="sfp-offset">${sign}${offsetSecs}s</span>`;
+    btn.addEventListener('click', () => {
+      const t = ytPlayer?.getCurrentTime?.();
+      if (t == null) return alert('Player nije učitan');
+      const secs = Math.max(0, Math.floor(t) + offsetSecs);
+      setVal(secs);
+      setHMSWidget(getWidget(), secs);
+    });
+    return btn;
+  }
+  const setStartBtn = makeSetBtn(() => startW, v => { startVal = v; }, -5);
+  const setEndBtn   = makeSetBtn(() => endW,   v => { endVal   = v; }, +5);
+
   const playBtn = document.createElement('button');
   playBtn.className = 'secondary small'; playBtn.title = 'Pusti isečak'; playBtn.textContent = '▶';
 
@@ -232,8 +250,8 @@ function addClip(start = 0, end = 0, name = '') {
   copyBtn.addEventListener('click', () => addClip(startVal, endVal, ''));
   removeBtn.addEventListener('click', () => row.remove());
 
-  row.appendChild(nameInp); row.appendChild(fromLbl); row.appendChild(startW);
-  row.appendChild(toLbl);   row.appendChild(endW);    row.appendChild(playBtn);
+  row.appendChild(nameInp); row.appendChild(fromLbl); row.appendChild(startW); row.appendChild(setStartBtn);
+  row.appendChild(toLbl);   row.appendChild(endW);    row.appendChild(setEndBtn); row.appendChild(playBtn);
   row.appendChild(copyBtn); row.appendChild(removeBtn);
   clipsEl.appendChild(row);
 }
@@ -353,7 +371,6 @@ function makeHMSWidget(initVal, onChange, onComplete) {
     inp.value = String(v).padStart(2, '0');
   }
 
-  // Hours: no upper cap (99), no single-digit auto-advance (skipAutoAdvance1=true)
   wire(hInp, 99, mInp, null, true);
   wire(mInp, 59, sInp);
   wire(sInp, 59, null, onComplete);
@@ -363,6 +380,13 @@ function makeHMSWidget(initVal, onChange, onComplete) {
 
   wrap.append(hInp, sep1, mInp, sep2, sInp);
   return wrap;
+}
+
+function setHMSWidget(wrap, secs) {
+  const { h, m, s } = secsToHMS(secs);
+  wrap.querySelector('.tw-h').value = String(h).padStart(2, '0');
+  wrap.querySelector('.tw-m').value = String(m).padStart(2, '0');
+  wrap.querySelector('.tw-s').value = String(s).padStart(2, '0');
 }
 
 // ---- Time widget: [mm] : [ss] . [cs] ----

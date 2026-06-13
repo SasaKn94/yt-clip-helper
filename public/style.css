@@ -112,6 +112,9 @@ button.icon:hover { color: var(--text); }
 }
 .clip-row .c-name { flex: 1; min-width: 60px; }
 .clip-label { font-size: 10px; color: var(--muted); white-space: nowrap; flex-shrink: 0; padding: 0 1px; }
+button.set-from-player { color: var(--primary) !important; opacity: 0.7; padding: 2px 4px !important; font-size: 11px !important; line-height: 1; }
+button.set-from-player:hover { opacity: 1; }
+.sfp-offset { font-size: 8px; vertical-align: super; margin-left: 1px; letter-spacing: -0.5px; }
 
 .banner { padding: 8px 12px; border-radius: 5px; margin-bottom: 10px; font-size: 12px; }
 .banner-error { background: #2e1818; border: 1px solid var(--danger); color: #ffb3b3; }
