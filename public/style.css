@@ -116,6 +116,14 @@ button.set-from-player { color: var(--primary) !important; opacity: 0.7; padding
 button.set-from-player:hover { opacity: 1; }
 .sfp-offset { font-size: 8px; vertical-align: super; margin-left: 1px; letter-spacing: -0.5px; }
 
+.clip-warn { color: #f59e0b; font-size: 13px; flex-shrink: 0; cursor: default; line-height: 1; }
+.clip-warn.hidden { display: none; }
+
+.completion-card { border: 1px solid #2a6e3f; background: #0d2b1a; margin-top: 10px; }
+.completion-msg { display: flex; align-items: center; gap: 12px; }
+.completion-check { font-size: 28px; color: #4ade80; line-height: 1; flex-shrink: 0; }
+.completion-card code { font-size: 11px; color: var(--muted); word-break: break-all; }
+
 .banner { padding: 8px 12px; border-radius: 5px; margin-bottom: 10px; font-size: 12px; }
 .banner-error { background: #2e1818; border: 1px solid var(--danger); color: #ffb3b3; }
 
