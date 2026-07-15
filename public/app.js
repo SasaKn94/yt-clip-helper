@@ -1,17 +1,6 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 
-// ============ TABS ============
-$$('.nav-item').forEach(t => {
-  t.addEventListener('click', () => {
-    if (t.disabled) return;
-    $$('.nav-item').forEach(x => x.classList.remove('active'));
-    $$('.tab-panel').forEach(x => x.classList.remove('active'));
-    t.classList.add('active');
-    $('#tab-' + t.dataset.tab).classList.add('active');
-  });
-});
-
 // ============ HEALTH ============
 function setStatus(state, text) {
   const d = $('#statusDot');
@@ -187,7 +176,7 @@ function logLine(target, msg, kind = 'info') {
   span.className = 'log-line-' + kind;
   span.textContent = `[${time}] ${msg}`;
   target.appendChild(span);
-  const auto = target.id === 'log' ? $('#autoscroll').checked : $('#rAutoscroll').checked;
+  const auto = $('#autoscroll').checked;
   if (auto) target.scrollTop = target.scrollHeight;
 }
 $('#clearLog').addEventListener('click', () => { logEl.innerHTML = ''; });
@@ -207,9 +196,19 @@ function addClip(start = 0, end = 0, name = '') {
   let startVal = parseFloat(start) || 0;
   let endVal   = parseFloat(end)   || 0;
 
+  // Duration badge + live validation (red when do <= od)
+  const durBadge = document.createElement('span');
+  durBadge.className = 'clip-dur muted';
+  function refreshRow() {
+    const dur = endVal - startVal;
+    durBadge.textContent = formatSec(Math.max(0, dur));
+    row.classList.toggle('invalid', endVal > 0 && dur <= 0);
+    saveState();
+  }
+
   // Create endW first so startW's onComplete can reference it
-  const endW   = makeHMSWidget(endVal,   v => { endVal   = parseFloat(v) || 0; });
-  const startW = makeHMSWidget(startVal, v => { startVal = parseFloat(v) || 0; },
+  const endW   = makeHMSWidget(endVal,   v => { endVal   = parseFloat(v) || 0; refreshRow(); });
+  const startW = makeHMSWidget(startVal, v => { startVal = parseFloat(v) || 0; refreshRow(); },
     () => endW.querySelector('.tw-h')?.focus());
 
   const fromLbl = document.createElement('span'); fromLbl.className = 'clip-label'; fromLbl.textContent = 'od';
@@ -227,11 +226,12 @@ function addClip(start = 0, end = 0, name = '') {
       const secs = Math.max(0, Math.floor(t) + offsetSecs);
       setVal(secs);
       setHMSWidget(getWidget(), secs);
+      refreshRow();
     });
     return btn;
   }
-  const setStartBtn = makeSetBtn(() => startW, v => { startVal = v; }, -5);
-  const setEndBtn   = makeSetBtn(() => endW,   v => { endVal   = v; }, +5);
+  const setStartBtn = makeSetBtn(() => startW, v => { startVal = v; }, -10);
+  const setEndBtn   = makeSetBtn(() => endW,   v => { endVal   = v; }, +10);
 
   const playBtn = document.createElement('button');
   playBtn.className = 'secondary small'; playBtn.title = 'Pusti isečak'; playBtn.textContent = '▶';
@@ -248,12 +248,16 @@ function addClip(start = 0, end = 0, name = '') {
     const pw = $('#ytPlayerWrap'); if (pw) pw.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   });
   copyBtn.addEventListener('click', () => addClip(startVal, endVal, ''));
-  removeBtn.addEventListener('click', () => row.remove());
+  removeBtn.addEventListener('click', () => { row.remove(); saveState(); });
+  nameInp.addEventListener('input', () => saveState());
 
-  row.appendChild(nameInp); row.appendChild(fromLbl); row.appendChild(startW); row.appendChild(setStartBtn);
-  row.appendChild(toLbl);   row.appendChild(endW);    row.appendChild(setEndBtn); row.appendChild(playBtn);
+  row.appendChild(nameInp); row.appendChild(playBtn);
+  row.appendChild(fromLbl); row.appendChild(startW); row.appendChild(setStartBtn);
+  row.appendChild(toLbl);   row.appendChild(endW);   row.appendChild(setEndBtn);
+  row.appendChild(durBadge);
   row.appendChild(copyBtn); row.appendChild(removeBtn);
   clipsEl.appendChild(row);
+  refreshRow();
 }
 function readClips() {
   return [...clipsEl.querySelectorAll('.clip-row')].map(r => {
@@ -263,11 +267,47 @@ function readClips() {
     return { name: (r.querySelector('.c-name')?.value||'').trim(), start: String(startSec), end: String(endSec) };
   }).filter(c => parseFloat(c.end) > parseFloat(c.start));
 }
-$('#addClip').addEventListener('click', () => addClip());
-addClip();
+// Read all clip rows, including nepotpune (za čuvanje stanja)
+function readAllClips() {
+  return [...clipsEl.querySelectorAll('.clip-row')].map(r => {
+    const ws = r.querySelectorAll('.time-widget');
+    const getV = w => w ? hmsToSecs(w.querySelector('.tw-h')?.value||0, w.querySelector('.tw-m').value, w.querySelector('.tw-s').value) : 0;
+    return { name: (r.querySelector('.c-name')?.value||'').trim(), start: getV(ws[0]), end: getV(ws[1]) };
+  });
+}
+
+// ---- Čuvanje kompletnog stanja (link + isečci) ----
+let saveTimer = null;
+function saveState() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    try {
+      localStorage.setItem('ytch.session', JSON.stringify({
+        url: $('#url').value.trim(),
+        clips: readAllClips()
+      }));
+    } catch {}
+  }, 300);
+}
+
+function restoreState() {
+  let st = null;
+  try { st = JSON.parse(localStorage.getItem('ytch.session') || 'null'); } catch {}
+  if (st && (st.url || (st.clips || []).some(c => c.name || c.start || c.end))) {
+    if (st.url) $('#url').value = st.url;
+    const clips = (st.clips && st.clips.length) ? st.clips : [{}];
+    clips.forEach(c => addClip(c.start || 0, c.end || 0, c.name || ''));
+    if (st.url && getYtId(st.url)) loadInfo();
+    return;
+  }
+  addClip();
+}
+
+$('#addClip').addEventListener('click', () => { addClip(); saveState(); });
+$('#url').addEventListener('input', () => saveState());
 
 function setInfoStatus(msg, kind = '') { const el = $('#infoStatus'); el.textContent = msg; el.className = 'status-line' + (kind ? ' ' + kind : ''); }
-$('#loadInfo').addEventListener('click', async () => {
+async function loadInfo() {
   const url = $('#url').value.trim();
   if (!url) return setInfoStatus('Unesi link.', 'err');
   $('#loadInfo').disabled = true;
@@ -288,7 +328,27 @@ $('#loadInfo').addEventListener('click', async () => {
     if (vid) loadYtPlayer(vid);
   } catch (e) { setInfoStatus('Greška: ' + e.message, 'err'); }
   finally { $('#loadInfo').disabled = false; }
-});
+}
+$('#loadInfo').addEventListener('click', loadInfo);
+// Enter u polju za link = Učitaj info
+$('#url').addEventListener('keydown', e => { if (e.key === 'Enter') loadInfo(); });
+// Paste linka → automatski učitaj info
+$('#url').addEventListener('paste', () => setTimeout(() => {
+  if (getYtId($('#url').value.trim())) loadInfo();
+}, 50));
+
+// ---- Pamćenje podešavanja (localStorage) ----
+try {
+  const savedDir = localStorage.getItem('ytch.outputDir');
+  const savedQ   = localStorage.getItem('ytch.quality');
+  if (savedDir) $('#outputDir').value = savedDir;
+  if (savedQ)   $('#quality').value = savedQ;
+} catch {}
+$('#outputDir').addEventListener('change', () => { try { localStorage.setItem('ytch.outputDir', $('#outputDir').value.trim()); } catch {} });
+$('#quality').addEventListener('change',   () => { try { localStorage.setItem('ytch.quality', $('#quality').value); } catch {} });
+
+// Vrati sačuvano stanje (link + isečci) iz prošle sesije
+restoreState();
 // ---- HMS widget: [hh] : [mm] : [ss] (for clipper) ----
 function secsToHMS(val) {
   const total = Math.max(0, parseFloat(val) || 0);
@@ -433,6 +493,7 @@ $('#download').addEventListener('click', async () => {
   if (!url) return alert('Nema linka');
   if (!outputDir) return alert('Nema izlaznog foldera');
   if (!clips.length) return alert('Dodaj isečak');
+  try { localStorage.setItem('ytch.outputDir', outputDir); localStorage.setItem('ytch.quality', quality); } catch {}
   const ok = await checkHealth(); if (!ok) return;
 
   $('#progressWrap').classList.remove('hidden');
@@ -448,15 +509,21 @@ $('#download').addEventListener('click', async () => {
   es.addEventListener('log', e => { const d = JSON.parse(e.data); logLine(logEl, d.msg, d.msg.startsWith('[err]') ? 'err' : 'info'); });
   es.addEventListener('stage', e => { const d = JSON.parse(e.data); logLine(logEl, '▶ ' + d.msg, 'stage'); $('#progressLabel').textContent = d.msg; });
   es.addEventListener('progress', e => { const d = JSON.parse(e.data); $('#progressBar').style.width = d.percent.toFixed(1) + '%'; $('#progressText').textContent = (d.label || '') + ' ' + d.percent.toFixed(1) + '%'; });
-  es.addEventListener('clipDone', e => { const d = JSON.parse(e.data); const li = document.createElement('li'); li.textContent = '✓ ' + d.file; resultsEl.appendChild(li); });
+  es.addEventListener('clipDone', e => {
+    const d = JSON.parse(e.data);
+    const li = document.createElement('li');
+    const btn = document.createElement('button');
+    btn.className = 'icon small'; btn.textContent = '📂'; btn.title = 'Otvori u Explorer-u';
+    btn.addEventListener('click', () => fetch('/api/open-folder', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: d.file }) }));
+    li.textContent = '✓ ' + d.file + ' ';
+    li.appendChild(btn);
+    resultsEl.appendChild(li);
+  });
   es.addEventListener('done', e => { const d = JSON.parse(e.data); $('#progressBar').style.width = '100%'; $('#progressLabel').textContent = 'Gotovo!'; $('#progressText').textContent = `${d.count} u ${d.outputDir}`; es.close(); $('#download').disabled = false; });
   es.addEventListener('serverError', e => { const d = JSON.parse(e.data); logLine(logEl, '✗ ' + d.message, 'err'); es.close(); $('#download').disabled = false; });
   es.onerror = () => { logLine(logEl, 'SSE prekinut', 'err'); es.close(); $('#download').disabled = false; };
 });
 
-// ============ EDITOR ============
-let rtp = null; // forward declaration
-let timelineClips = [];        // {file, name, duration, trimStart, trimEnd, zoom, offsetX, offsetY}
 let subtitles = [];            // {type:'title'|'regular', text, start, end, font}
 // A1 ima pinovan prvi item: original video audio (source='video')
 let audioTracks = [

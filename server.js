@@ -141,6 +141,18 @@ app.get('/api/browse', (req, res) => {
   }
 });
 
+// Open Windows Explorer at file/folder
+app.post('/api/open-folder', (req, res) => {
+  try {
+    const { path: p } = req.body;
+    if (!p || !fs.existsSync(p)) return res.status(400).json({ error: 'Putanja ne postoji' });
+    const stat = fs.statSync(p);
+    if (stat.isDirectory()) spawn('explorer', [p], { detached: true });
+    else spawn('explorer', ['/select,', p], { detached: true });
+    res.json({ ok: true });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 app.post('/api/mkdir', (req, res) => {
   try {
     const { path: p } = req.body;

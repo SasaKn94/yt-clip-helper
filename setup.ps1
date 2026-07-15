@@ -35,7 +35,7 @@ Write-Host "===========================================" -ForegroundColor Cyan
 if (-not (Test-Path $bin)) { New-Item -ItemType Directory -Path $bin | Out-Null }
 
 # -------------------- 1. NODE.JS --------------------
-Write-Step "1/4  Node.js"
+Write-Step "1/3  Node.js"
 
 $nodeExe = $null
 $portableNode = Join-Path $nodeDir 'node.exe'
@@ -92,17 +92,22 @@ if ($nodeExe -eq $portableNode) {
 }
 
 # -------------------- 2. yt-dlp --------------------
-Write-Step "2/4  yt-dlp"
+Write-Step "2/3  yt-dlp"
 $ytdlp = Join-Path $bin 'yt-dlp.exe'
 if (Test-Path $ytdlp) {
-    Write-Skip "yt-dlp.exe vec postoji"
-    Write-Host "    (za update obrisi $ytdlp i pokreni opet)" -ForegroundColor DarkGray
+    Write-Host "  Proveravam update za yt-dlp ..." -ForegroundColor Gray
+    try {
+        & $ytdlp -U
+        Write-OK "yt-dlp je na najnovijoj verziji"
+    } catch {
+        Write-Warn2 "yt-dlp update nije uspeo: $($_.Exception.Message)"
+    }
 } else {
     Download-File 'https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe' $ytdlp 'yt-dlp.exe'
 }
 
 # -------------------- 3. ffmpeg --------------------
-Write-Step "3/4  ffmpeg"
+Write-Step "3/3  ffmpeg"
 $ffmpeg = Join-Path $bin 'ffmpeg.exe'
 $ffprobe = Join-Path $bin 'ffprobe.exe'
 if ((Test-Path $ffmpeg) -and (Test-Path $ffprobe)) {
@@ -126,7 +131,7 @@ if ((Test-Path $ffmpeg) -and (Test-Path $ffprobe)) {
 }
 
 # -------------------- 4. npm install --------------------
-Write-Step "4/4  npm install"
+Write-Step "3/3  npm install"
 $nodeModules = Join-Path $root 'node_modules'
 if ((Test-Path $nodeModules) -and (Test-Path (Join-Path $nodeModules 'express'))) {
     Write-Skip "node_modules vec postoji (express prisutan)"
@@ -140,39 +145,6 @@ if ((Test-Path $nodeModules) -and (Test-Path (Join-Path $nodeModules 'express'))
     } finally {
         Pop-Location
     }
-}
-
-# -------------------- 5. Fontovi --------------------
-Write-Step "5/5  Fontovi (za titlove)"
-$fontsDir = Join-Path $bin 'fonts'
-if (-not (Test-Path $fontsDir)) { New-Item -ItemType Directory -Path $fontsDir | Out-Null }
-
-# Old Standard TT Bold — pravoslav/klasicni serif (Google Fonts, SIL OFL)
-$osFont = Join-Path $fontsDir 'OldStandardTT-Bold.ttf'
-if (Test-Path $osFont) {
-    Write-Skip "OldStandardTT-Bold.ttf vec postoji"
-} else {
-    Download-File 'https://github.com/google/fonts/raw/main/ofl/oldstandardtt/OldStandardTT-Bold.ttf' $osFont 'Old Standard TT Bold (Pravoslav)'
-}
-
-# Miroslav (tipa Miroslavljevo jevandelje — besplatan Cyrillic kaligrafski)
-$mirFont = Join-Path $fontsDir 'Miroslav.ttf'
-if (Test-Path $mirFont) {
-    Write-Skip "Miroslav.ttf vec postoji"
-} else {
-    # Miroslav font based on Miroslav Gospel manuscript (free/OFL)
-    Download-File 'https://github.com/google/fonts/raw/main/ofl/mirza/Mirza-Bold.ttf' $mirFont 'Miroslav (Mirza Bold kao zamena)'
-    Write-Host "    Napomena: ako imas pravi Miroslav.ttf, zameni fajl bin/fonts/Miroslav.ttf" -ForegroundColor Yellow
-}
-
-# Miroslavljevo — ako korisnik ubaci sopstveni fajl, setup preskace
-$mirFont2 = Join-Path $fontsDir 'Miroslavljevo.ttf'
-if (Test-Path $mirFont2) {
-    Write-Skip "Miroslavljevo.ttf vec postoji"
-} else {
-    # Kopiraj OldStandard kao zamenu dok korisnik ne ubaci pravi font
-    Copy-Item $osFont $mirFont2 -Force
-    Write-Host "    Napomena: zameni bin/fonts/Miroslavljevo.ttf sopstvenim fajlom." -ForegroundColor Yellow
 }
 
 # -------------------- Summary --------------------

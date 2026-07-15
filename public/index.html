@@ -7,22 +7,16 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">YT Helper</div>
-    <nav>
-      <button class="nav-item active" data-tab="clipper"><span class="ico">✂</span> YouTube isečci</button>
-      <button class="nav-item" data-tab="editor"><span class="ico">🎬</span> Video editor</button>
-    </nav>
-    <div class="sidebar-footer">
-      <div id="statusDot" class="status-dot status-checking"></div>
-      <span id="statusText" class="muted">Provera...</span>
-    </div>
-  </aside>
-
-  <main>
+  <main style="margin-left:0;max-width:900px;margin-inline:auto;">
     <!-- ============== CLIPPER ============== -->
     <section id="tab-clipper" class="tab-panel active">
-      <h2>YouTube isečci</h2>
+      <div class="row spread" style="align-items:center;">
+        <h2>YouTube isečci</h2>
+        <span style="display:flex;align-items:center;gap:7px;">
+          <div id="statusDot" class="status-dot status-checking"></div>
+          <span id="statusText" class="muted">Provera...</span>
+        </span>
+      </div>
       <div id="health" class="banner banner-error hidden"></div>
 
       <div class="card">
@@ -60,10 +54,12 @@
       </div>
 
       <div class="card">
-        <label>Isečci (od → do)</label>
+        <div class="row spread">
+          <label>Isečci (od → do)</label>
+          <button id="addClip" class="secondary small" title="Dodaj isečak">＋</button>
+        </div>
         <small>Unesi početak i kraj svakog isečka</small>
         <div id="clips"></div>
-        <button id="addClip" class="secondary small" style="margin-top:10px;">+ Dodaj isečak</button>
       </div>
 
       <div class="actions"><button id="download" class="primary">⬇ Download</button></div>
@@ -87,8 +83,8 @@
       </div>
     </section>
 
-    <!-- ============== EDITOR ============== -->
-    <section id="tab-editor" class="tab-panel">
+    <!-- ============== EDITOR (removed) ============== -->
+    <section id="tab-editor" class="tab-panel" style="display:none!important">
       <h2>Video editor</h2>
 
       <div class="editor-layout">
