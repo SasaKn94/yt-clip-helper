@@ -44,6 +44,13 @@ function parseTime(t) {
 function sanitizeName(name) {
   return name.replace(/[<>:"/\\|?*\x00-\x1F]/g, '_').slice(0, 80);
 }
+function secsToTag(s) {
+  s = Math.round(s);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const ss = s % 60;
+  return `${String(h).padStart(2,'0')}-${String(m).padStart(2,'0')}-${String(ss).padStart(2,'0')}`;
+}
 
 function runFfmpeg(args, onProgress, log) {
   return new Promise((resolve, reject) => {
@@ -223,6 +230,15 @@ app.get('/api/download', async (req, res) => {
     log('Format selector: ' + fmt);
     log('JS runtime za yt-dlp: ' + NODE_FOR_YTDLP);
 
+    stage('Proveravam verziju alata za preuzimanje...');
+    await new Promise(resolve => {
+      const p = spawn(YTDLP, ['-U', '--no-color']);
+      p.stdout.on('data', d => d.toString().split(/\r?\n/).filter(l => l.trim()).forEach(l => log(l)));
+      p.stderr.on('data', d => log(d.toString().trim()));
+      p.on('close', resolve);
+      p.on('error', resolve);
+    });
+
     stage('Skidanje izvornog videa');
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'ighelp-'));
     const tmpTpl = path.join(tmpDir, 'source.%(ext)s');
@@ -269,7 +285,8 @@ app.get('/api/download', async (req, res) => {
       }
       const dur = end - start;
       const baseName = c.name ? sanitizeName(c.name) : `clip_${i + 1}`;
-      const out = path.join(outputDir, `${baseName}.mp4`);
+      const timeTag = `[${secsToTag(start)}-${secsToTag(end)}]`;
+      const out = path.join(outputDir, `${baseName}_${timeTag}.mp4`);
       log(`Isečak ${i + 1}/${clips.length}: ${start}s → ${end}s (${dur.toFixed(2)}s)`);
       send('progress', { stage: 'cutting', percent: (i / clips.length) * 100, label: `Isečak ${i + 1}/${clips.length}: 0%` });
 

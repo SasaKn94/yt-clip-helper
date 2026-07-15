@@ -189,12 +189,33 @@ function addClip(start = 0, end = 0, name = '') {
   const row = document.createElement('div');
   row.className = 'clip-row';
 
+  let startVal = parseFloat(start) || 0;
+  let endVal   = parseFloat(end)   || 0;
+
+  // Warning indicator
+  const warnEl = document.createElement('span');
+  warnEl.className = 'clip-warn hidden';
+  warnEl.textContent = '⚠';
+
   const nameInp = document.createElement('input');
   nameInp.type = 'text'; nameInp.className = 'c-name';
   nameInp.placeholder = 'Naziv (opciono)'; nameInp.value = name;
 
-  let startVal = parseFloat(start) || 0;
-  let endVal   = parseFloat(end)   || 0;
+  function refreshWarn() {
+    const issues = [];
+    if (!nameInp.value.trim()) issues.push('Ime nije postavljeno');
+    if (endVal === 0) issues.push('Krajnje vreme nije postavljeno');
+    if (endVal > 0 && endVal <= startVal) issues.push('Kraj je pre početka ili jednak');
+    if (endVal > startVal && (endVal - startVal) > 600)
+      issues.push(`Isečak duži od 10 minuta (${Math.round((endVal - startVal) / 60)} min)`);
+    if (issues.length) {
+      warnEl.title = issues.join('\n'); warnEl.classList.remove('hidden');
+    } else {
+      warnEl.classList.add('hidden');
+    }
+  }
+  nameInp.addEventListener('input', refreshWarn);
+  row.addEventListener('focusout', e => { if (!row.contains(e.relatedTarget)) refreshWarn(); });
 
   // Duration badge + live validation (red when do <= od)
   const durBadge = document.createElement('span');
@@ -207,8 +228,8 @@ function addClip(start = 0, end = 0, name = '') {
   }
 
   // Create endW first so startW's onComplete can reference it
-  const endW   = makeHMSWidget(endVal,   v => { endVal   = parseFloat(v) || 0; refreshRow(); });
-  const startW = makeHMSWidget(startVal, v => { startVal = parseFloat(v) || 0; refreshRow(); },
+  const endW   = makeHMSWidget(endVal,   v => { endVal   = parseFloat(v) || 0; refreshRow(); refreshWarn(); });
+  const startW = makeHMSWidget(startVal, v => { startVal = parseFloat(v) || 0; refreshRow(); refreshWarn(); },
     () => endW.querySelector('.tw-h')?.focus());
 
   const fromLbl = document.createElement('span'); fromLbl.className = 'clip-label'; fromLbl.textContent = 'od';
@@ -224,7 +245,7 @@ function addClip(start = 0, end = 0, name = '') {
       const t = ytPlayer?.getCurrentTime?.();
       if (t == null) return alert('Player nije učitan');
       const secs = Math.max(0, Math.floor(t) + offsetSecs);
-      setVal(secs);
+      setVal(secs); refreshWarn();
       setHMSWidget(getWidget(), secs);
       refreshRow();
     });
@@ -251,6 +272,8 @@ function addClip(start = 0, end = 0, name = '') {
   removeBtn.addEventListener('click', () => { row.remove(); saveState(); });
   nameInp.addEventListener('input', () => saveState());
 
+  // Play btn is between name and od/do fields
+  row.appendChild(warnEl);
   row.appendChild(nameInp); row.appendChild(playBtn);
   row.appendChild(fromLbl); row.appendChild(startW); row.appendChild(setStartBtn);
   row.appendChild(toLbl);   row.appendChild(endW);   row.appendChild(setEndBtn);
@@ -519,11 +542,59 @@ $('#download').addEventListener('click', async () => {
     li.appendChild(btn);
     resultsEl.appendChild(li);
   });
-  es.addEventListener('done', e => { const d = JSON.parse(e.data); $('#progressBar').style.width = '100%'; $('#progressLabel').textContent = 'Gotovo!'; $('#progressText').textContent = `${d.count} u ${d.outputDir}`; es.close(); $('#download').disabled = false; });
+  es.addEventListener('done', e => {
+    const d = JSON.parse(e.data);
+    $('#progressBar').style.width = '100%';
+    $('#progressLabel').textContent = 'Gotovo!';
+    $('#progressText').textContent = `${d.count} u ${d.outputDir}`;
+    es.close(); $('#download').disabled = false;
+    showDownloadComplete(d);
+  });
   es.addEventListener('serverError', e => { const d = JSON.parse(e.data); logLine(logEl, '✗ ' + d.message, 'err'); es.close(); $('#download').disabled = false; });
   es.onerror = () => { logLine(logEl, 'SSE prekinut', 'err'); es.close(); $('#download').disabled = false; };
 });
 
+function showDownloadComplete(d) {
+  let card = $('#completionCard');
+  if (!card) {
+    card = document.createElement('div');
+    card.id = 'completionCard';
+    card.className = 'card completion-card';
+    $('#progressWrap').insertAdjacentElement('afterend', card);
+  }
+  card.innerHTML = `
+    <div class="completion-msg">
+      <span class="completion-check">✓</span>
+      <div>
+        <strong>Sve završeno!</strong><br>
+        <span class="muted">${d.count} isečak(a) sačuvan(o) u <code>${escapeHtml(d.outputDir)}</code></span>
+      </div>
+    </div>
+    <button class="primary completion-new-btn" style="margin-top:12px;width:100%;">↩ Nova preuzimanja</button>`;
+  card.classList.remove('hidden');
+  card.querySelector('.completion-new-btn').addEventListener('click', resetClipper);
+}
+
+function resetClipper() {
+  $('#url').value = '';
+  $('#outputDir').value = '';
+  $('#videoInfo').innerHTML = '';
+  $('#videoInfo').classList.add('hidden');
+  $('#ytPlayerWrap').classList.add('hidden');
+  $('#clips').innerHTML = '';
+  addClip();
+  $('#progressWrap').classList.add('hidden');
+  $('#progressBar').style.width = '0%';
+  logEl.innerHTML = ''; resultsEl.innerHTML = '';
+  const card = $('#completionCard');
+  if (card) card.classList.add('hidden');
+  setInfoStatus('');
+  if (ytPlayer && ytPlayer.stopVideo) ytPlayer.stopVideo();
+}
+
+// ============ EDITOR ============
+let rtp = null; // forward declaration
+let timelineClips = [];        // {file, name, duration, trimStart, trimEnd, zoom, offsetX, offsetY}
 let subtitles = [];            // {type:'title'|'regular', text, start, end, font}
 // A1 ima pinovan prvi item: original video audio (source='video')
 let audioTracks = [
